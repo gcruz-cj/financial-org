@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Google Sans', Arial, sans-serif; }
+  body { background: #f8f9fa; color: #202124; font-size: 13px; }
+  .header { background: #1B4332; color: white; padding: 12px 16px; font-size: 15px; font-weight: bold; }
+  .content { padding: 14px 16px; }
+  .step { display: none; }
+  .step.active { display: block; }
+  label { display: block; font-weight: 500; margin: 10px 0 3px; color: #5f6368; font-size: 12px; text-transform: uppercase; letter-spacing: .5px; }
+  input[type=text], input[type=number], select, textarea {
+    width: 100%; padding: 7px 10px; border: 1px solid #dadce0;
+    border-radius: 4px; font-size: 13px; background: white;
+  }
+  textarea { font-family: monospace; font-size: 11px; resize: vertical; min-height: 80px; }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: #40916C; box-shadow: 0 0 0 2px #D8F3DC; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .btn { padding: 8px 16px; border: none; border-radius: 4px; cursor: pointer; font-size: 13px; font-weight: 500; }
+  .btn-primary { background: #40916C; color: white; }
+  .btn-secondary { background: #e8f0fe; color: #1a73e8; }
+  .btn-danger { background: #fce8e6; color: #d93025; }
+  .btn:hover { opacity: 0.88; }
+  .footer { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 16px; border-top: 1px solid #e8eaed; background: white; position: sticky; bottom: 0; }
+  .msg { padding: 8px 12px; border-radius: 4px; margin-top: 10px; font-size: 13px; }
+  .msg.success { background: #D8F3DC; color: #1B4332; }
+  .msg.error { background: #fce8e6; color: #d93025; }
+  .table-scroll { overflow-x: auto; margin-top: 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  th { background: #1B4332; color: white; padding: 5px 8px; text-align: left; white-space: nowrap; }
+  td { padding: 4px 8px; border-bottom: 1px solid #f1f3f4; white-space: nowrap; max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
+  tr:nth-child(even) td { background: #f8fffe; }
+  .stepper { display: flex; gap: 0; margin-bottom: 14px; }
+  .step-dot { flex: 1; text-align: center; padding: 5px; font-size: 11px; font-weight: 500; color: #9aa0a6; border-bottom: 2px solid #e8eaed; }
+  .step-dot.active { color: #40916C; border-bottom-color: #40916C; }
+  .step-dot.done { color: #40916C; }
+  .note { font-size: 11px; color: #5f6368; font-style: italic; margin-top: 4px; }
+  .mapping-grid { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; }
+  .mapping-grid label { margin: 0; }
+  .file-drop { border: 2px dashed #dadce0; border-radius: 8px; padding: 20px; text-align: center; cursor: pointer; color: #5f6368; transition: all .2s; margin: 10px 0; }
+  .file-drop:hover, .file-drop.dragover { border-color: #40916C; background: #D8F3DC22; }
+  .file-drop input { display: none; }
+  .tabs { display: flex; border-bottom: 1px solid #e8eaed; margin-bottom: 12px; }
+  .tab { padding: 6px 14px; cursor: pointer; font-size: 12px; font-weight: 500; color: #5f6368; border-bottom: 2px solid transparent; }
+  .tab.active { color: #40916C; border-bottom-color: #40916C; }
+</style>
+</head>
+<body>
+<div class="header">📥 Importar Extrato CSV</div>
+<div class="content">
+  <div class="stepper">
+    <div class="step-dot active" id="dot1">1. Carregar</div>
+    <div class="step-dot" id="dot2">2. Mapear</div>
+    <div class="step-dot" id="dot3">3. Importar</div>
+  </div>
+
+  <!-- STEP 1: Load CSV -->
+  <div class="step active" id="step1">
+    <div class="tabs">
+      <div class="tab active" onclick="switchTab('file')">📂 Arquivo CSV</div>
+      <div class="tab" onclick="switchTab('paste')">📋 Colar CSV</div>
+    </div>
+
+    <div id="tab-file">
+      <div class="file-drop" id="fileDrop" onclick="document.getElementById('fileInput').click()">
+        <input type="file" id="fileInput" accept=".csv,.txt" onchange="handleFile(this)">
+        <div>📂 Clique ou arraste o arquivo CSV aqui</div>
+        <div class="note">Suporta CSV de qualquer banco</div>
+      </div>
+      <div id="fileName" style="font-size:12px;color:#40916C;margin-top:4px;"></div>
+    </div>
+
+    <div id="tab-paste" style="display:none">
+      <label>Cole o conteúdo CSV abaixo:</label>
+      <textarea id="csvPaste" rows="6" placeholder="Date,Description,Amount&#10;01/05/2025,Supermercado,-85.40&#10;..."></textarea>
+      <button class="btn btn-secondary" style="margin-top:6px" onclick="loadFromPaste()">Carregar</button>
+    </div>
+
+    <div id="msgStep1"></div>
+  </div>
+
+  <!-- STEP 2: Map columns -->
+  <div class="step" id="step2">
+    <div class="note" style="margin-bottom:8px">Relacione as colunas do seu CSV com os campos necessários.</div>
+    <div class="mapping-grid">
+      <label>📅 Data *</label>
+      <select id="mapDate"></select>
+
+      <label>📝 Descrição *</label>
+      <select id="mapDescription"></select>
+
+      <label>💰 Valor *</label>
+      <select id="mapAmount"></select>
+
+      <label>🏷️ Tipo (Entrada/Saída)</label>
+      <select id="mapType"><option value="">— não disponível —</option></select>
+
+      <label>💱 Moeda</label>
+      <select id="mapCurrencyCol"><option value="">— não disponível —</option></select>
+    </div>
+
+    <div class="row2" style="margin-top:10px">
+      <div>
+        <label>Moeda padrão (se não há coluna)</label>
+        <select id="defaultCurrency">
+          <option value="BRL">🇧🇷 BRL (Real)</option>
+          <option value="EUR">🇪🇺 EUR (Euro)</option>
+          <option value="GBP">🇬🇧 GBP (Libra)</option>
+        </select>
+      </div>
+      <div>
+        <label>Conta</label>
+        <input type="text" id="accountName" placeholder="Ex: Nubank, Conta BR...">
+      </div>
+    </div>
+
+    <div class="row2" style="margin-top:10px">
+      <div>
+        <label>Linhas iniciais para pular</label>
+        <input type="number" id="skipRows" value="0" min="0" max="10">
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;margin-top:20px">
+        <input type="checkbox" id="invertSign">
+        <label style="margin:0;text-transform:none">Inverter sinal dos valores</label>
+      </div>
+    </div>
+
+    <div style="margin-top:10px">
+      <label>Prévia (primeiras 3 linhas)</label>
+      <div class="table-scroll"><table id="previewTable"><tr><td>—</td></tr></table></div>
+    </div>
+  </div>
+
+  <!-- STEP 3: Result -->
+  <div class="step" id="step3">
+    <div id="msgStep3" class="msg" style="font-size:14px;text-align:center;padding:20px"></div>
+    <div id="importActions" style="text-align:center;margin-top:16px;display:none">
+      <button class="btn btn-secondary" onclick="resetWizard()">Importar outro extrato</button>
+    </div>
+  </div>
+</div>
+
+<div class="footer">
+  <button class="btn btn-secondary" id="btnBack" onclick="prevStep()" style="display:none">← Voltar</button>
+  <button class="btn btn-primary" id="btnNext" onclick="nextStep()">Próximo →</button>
+  <button class="btn btn-danger" onclick="google.script.host.close()">Fechar</button>
+</div>
+
+<script>
+let csvText = '';
+let headers = [];
+let sampleData = [];
+let currentStep = 1;
+
+function switchTab(tab) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  event.target.classList.add('active');
+  document.getElementById('tab-file').style.display = tab === 'file' ? '' : 'none';
+  document.getElementById('tab-paste').style.display = tab === 'paste' ? '' : 'none';
+}
+
+function handleFile(input) {
+  const file = input.files[0];
+  if (!file) return;
+  document.getElementById('fileName').textContent = '📄 ' + file.name;
+  const reader = new FileReader();
+  reader.onload = e => {
+    csvText = e.target.result;
+    showMsg('step1', '✅ Arquivo carregado: ' + file.name, 'success');
+  };
+  reader.readAsText(file, 'UTF-8');
+}
+
+function loadFromPaste() {
+  csvText = document.getElementById('csvPaste').value;
+  if (!csvText.trim()) { showMsg('step1', 'Cole o CSV primeiro.', 'error'); return; }
+  showMsg('step1', '✅ CSV carregado!', 'success');
+}
+
+function nextStep() {
+  if (currentStep === 1) {
+    if (!csvText.trim()) { showMsg('step1', '⚠️ Carregue um CSV primeiro.', 'error'); return; }
+    google.script.run
+      .withSuccessHandler(res => { buildMappingUI(res); goToStep(2); })
+      .withFailureHandler(e => showMsg('step1', '❌ ' + e.message, 'error'))
+      .previewCSVHeaders(csvText);
+  } else if (currentStep === 2) {
+    doImport();
+  }
+}
+
+function prevStep() {
+  if (currentStep === 2) goToStep(1);
+}
+
+function goToStep(n) {
+  document.querySelectorAll('.step').forEach(s => s.classList.remove('active'));
+  document.getElementById('step' + n).classList.add('active');
+  [1,2,3].forEach(i => {
+    const dot = document.getElementById('dot' + i);
+    dot.classList.remove('active', 'done');
+    if (i < n) dot.classList.add('done');
+    if (i === n) dot.classList.add('active');
+  });
+  document.getElementById('btnBack').style.display = n > 1 && n < 3 ? '' : 'none';
+  document.getElementById('btnNext').style.display = n < 3 ? '' : 'none';
+  currentStep = n;
+}
+
+function buildMappingUI(res) {
+  headers = res.headers || [];
+  sampleData = res.sample || [];
+
+  const selects = ['mapDate','mapDescription','mapAmount','mapType','mapCurrencyCol'];
+  selects.forEach(id => {
+    const el = document.getElementById(id);
+    const base = id === 'mapType' || id === 'mapCurrencyCol'
+      ? '<option value="">— não disponível —</option>' : '';
+    el.innerHTML = base + headers.map(h =>
+      `<option value="${h.index}">${h.name} (col ${h.index + 1})</option>`
+    ).join('');
+  });
+
+  // Smart auto-detect
+  headers.forEach(h => {
+    const n = h.name.toLowerCase();
+    if (/data|date|dt/.test(n)) document.getElementById('mapDate').value = h.index;
+    if (/descri|hist|memo|narr|title/.test(n)) document.getElementById('mapDescription').value = h.index;
+    if (/valor|amount|value|importe|credit|debit/.test(n)) document.getElementById('mapAmount').value = h.index;
+    if (/tipo|type|mov|nature/.test(n)) document.getElementById('mapType').value = h.index;
+    if (/moeda|curr/.test(n)) document.getElementById('mapCurrencyCol').value = h.index;
+  });
+
+  buildPreviewTable();
+}
+
+function buildPreviewTable() {
+  const table = document.getElementById('previewTable');
+  const cols = [
+    document.getElementById('mapDate').value,
+    document.getElementById('mapDescription').value,
+    document.getElementById('mapAmount').value
+  ].filter(v => v !== '');
+
+  let html = '<tr>' + headers.map(h => `<th>${h.name}</th>`).join('') + '</tr>';
+  sampleData.slice(0,3).forEach(row => {
+    html += '<tr>' + row.map((cell, i) => {
+      const hl = cols.includes(String(i)) ? 'background:#D8F3DC' : '';
+      return `<td style="${hl}">${cell||''}</td>`;
+    }).join('') + '</tr>';
+  });
+  table.innerHTML = html;
+}
+
+document.addEventListener('change', e => {
+  if (['mapDate','mapDescription','mapAmount'].includes(e.target.id)) buildPreviewTable();
+});
+
+function doImport() {
+  document.getElementById('btnNext').disabled = true;
+  document.getElementById('btnNext').textContent = 'Importando...';
+  goToStep(3);
+  document.getElementById('msgStep3').textContent = '⏳ Importando transações...';
+  document.getElementById('msgStep3').className = 'msg';
+
+  const config = {
+    mapping: {
+      date:        document.getElementById('mapDate').value,
+      description: document.getElementById('mapDescription').value,
+      amount:      document.getElementById('mapAmount').value,
+      type:        document.getElementById('mapType').value,
+      currency:    document.getElementById('mapCurrencyCol').value
+    },
+    currency:   document.getElementById('defaultCurrency').value,
+    account:    document.getElementById('accountName').value,
+    skipRows:   document.getElementById('skipRows').value,
+    invertSign: document.getElementById('invertSign').checked
+  };
+
+  google.script.run
+    .withSuccessHandler(res => {
+      const el = document.getElementById('msgStep3');
+      el.textContent = res.message;
+      el.className = 'msg ' + (res.success ? 'success' : 'error');
+      if (res.success) document.getElementById('importActions').style.display = '';
+    })
+    .withFailureHandler(e => {
+      document.getElementById('msgStep3').textContent = '❌ ' + e.message;
+      document.getElementById('msgStep3').className = 'msg error';
+    })
+    .processImportedCSV(csvText, config);
+}
+
+function resetWizard() {
+  csvText = '';
+  headers = [];
+  document.getElementById('fileInput').value = '';
+  document.getElementById('fileName').textContent = '';
+  document.getElementById('csvPaste').value = '';
+  document.getElementById('importActions').style.display = 'none';
+  document.getElementById('btnNext').disabled = false;
+  document.getElementById('btnNext').textContent = 'Próximo →';
+  goToStep(1);
+}
+
+function showMsg(stepId, msg, type) {
+  const el = document.getElementById('msg' + stepId.replace('step','Step'));
+  if (el) { el.textContent = msg; el.className = 'msg ' + type; }
+}
+
+// Drag and drop
+const dropZone = document.getElementById('fileDrop');
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault(); dropZone.classList.remove('dragover');
+  const file = e.dataTransfer.files[0];
+  if (file) { const reader = new FileReader(); reader.onload = ev => { csvText = ev.target.result; document.getElementById('fileName').textContent = '📄 ' + file.name; showMsg('step1','✅ Arquivo carregado: '+file.name,'success'); }; reader.readAsText(file,'UTF-8'); }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "scriptId": "YOUR_SCRIPT_ID_HERE",
+  "rootDir": ".",
+  "filePushOrder": [
+    "appsscript.json",
+    "Code.js",
+    "Setup.js",
+    "ExchangeRates.js",
+    "Transactions.js",
+    "Dashboard.js",
+    "Import.js",
+    "Apartment.js"
+  ]
+}

@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Google Sans', Arial, sans-serif; }
+  body { background: #f8f9fa; color: #202124; font-size: 13px; }
+  .header { background: #1B4332; color: white; padding: 12px 16px; font-size: 15px; font-weight: bold; }
+  .content { padding: 14px 16px; }
+  label { display: block; font-weight: 500; margin: 10px 0 3px; color: #5f6368; font-size: 12px; text-transform: uppercase; letter-spacing: .4px; }
+  input[type=text], input[type=number], input[type=date], select, textarea {
+    width: 100%; padding: 8px 10px; border: 1px solid #dadce0;
+    border-radius: 4px; font-size: 13px; background: white;
+  }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: #40916C; box-shadow: 0 0 0 2px #D8F3DC; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .btn { padding: 8px 16px; border: none; border-radius: 4px; cursor: pointer; font-size: 13px; font-weight: 500; }
+  .btn-primary { background: #40916C; color: white; min-width: 120px; }
+  .btn-danger { background: #fce8e6; color: #d93025; }
+  .btn:hover { opacity: 0.88; }
+  .footer { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 16px; border-top: 1px solid #e8eaed; background: white; }
+  .msg { padding: 8px 12px; border-radius: 4px; margin-top: 10px; font-size: 13px; }
+  .msg.success { background: #D8F3DC; color: #1B4332; }
+  .msg.error { background: #fce8e6; color: #d93025; }
+  .type-toggle { display: flex; gap: 0; border: 1px solid #dadce0; border-radius: 4px; overflow: hidden; width: 100%; }
+  .type-btn { flex: 1; padding: 8px; border: none; cursor: pointer; font-size: 13px; font-weight: 500; background: white; color: #5f6368; transition: all .15s; }
+  .type-btn.active-saida { background: #FFE8E8; color: #d93025; }
+  .type-btn.active-entrada { background: #D8F3DC; color: #1B4332; }
+  .separator { border: none; border-top: 1px solid #e8eaed; margin: 12px 0; }
+</style>
+</head>
+<body>
+<div class="header">➕ Nova Transação</div>
+<div class="content">
+
+  <div class="type-toggle">
+    <button class="type-btn active-saida" id="btnSaida" onclick="setType('Saída')">💸 Saída (Gasto)</button>
+    <button class="type-btn" id="btnEntrada" onclick="setType('Entrada')">💰 Entrada (Receita)</button>
+  </div>
+  <input type="hidden" id="transType" value="Saída">
+
+  <div class="row2">
+    <div>
+      <label>📅 Data *</label>
+      <input type="date" id="date" required>
+    </div>
+    <div>
+      <label>💱 Moeda *</label>
+      <select id="currency">
+        <option value="BRL">🇧🇷 BRL — Real</option>
+        <option value="EUR">🇪🇺 EUR — Euro</option>
+        <option value="GBP">🇬🇧 GBP — Libra</option>
+      </select>
+    </div>
+  </div>
+
+  <label>📝 Descrição *</label>
+  <input type="text" id="description" placeholder="Ex: Supermercado Extra, Salário, Netflix...">
+
+  <div class="row2">
+    <div>
+      <label>💰 Valor *</label>
+      <input type="number" id="amount" min="0" step="0.01" placeholder="0,00">
+    </div>
+    <div>
+      <label>🏦 Conta</label>
+      <input type="text" id="account" placeholder="Ex: Nubank, Wise...">
+    </div>
+  </div>
+
+  <hr class="separator">
+
+  <div class="row2">
+    <div>
+      <label>🏷️ Categoria</label>
+      <select id="category" onchange="loadSubcategories()">
+        <option value="">— Selecione —</option>
+      </select>
+    </div>
+    <div>
+      <label>📌 Subcategoria</label>
+      <select id="subcategory">
+        <option value="">— Selecione a categoria —</option>
+      </select>
+    </div>
+  </div>
+
+  <label>📋 Observações</label>
+  <textarea id="notes" rows="2" placeholder="Observações opcionais..."></textarea>
+
+  <div id="msg"></div>
+</div>
+
+<div class="footer">
+  <button class="btn btn-primary" id="btnSave" onclick="saveTransaction()">💾 Salvar</button>
+  <button class="btn btn-danger" onclick="google.script.host.close()">Fechar</button>
+</div>
+
+<script>
+let categoriesMap = {};
+
+// Set today as default date
+const today = new Date();
+const yyyy = today.getFullYear();
+const mm = String(today.getMonth() + 1).padStart(2, '0');
+const dd = String(today.getDate()).padStart(2, '0');
+document.getElementById('date').value = `${yyyy}-${mm}-${dd}`;
+
+function setType(type) {
+  document.getElementById('transType').value = type;
+  const btnS = document.getElementById('btnSaida');
+  const btnE = document.getElementById('btnEntrada');
+  btnS.className = 'type-btn' + (type === 'Saída' ? ' active-saida' : '');
+  btnE.className = 'type-btn' + (type === 'Entrada' ? ' active-entrada' : '');
+}
+
+// Load categories from sheet
+google.script.run
+  .withSuccessHandler(map => {
+    categoriesMap = map;
+    const sel = document.getElementById('category');
+    sel.innerHTML = '<option value="">— Selecione —</option>';
+    Object.keys(map).sort().forEach(cat => {
+      sel.innerHTML += `<option value="${cat}">${cat}</option>`;
+    });
+  })
+  .getCategoriesForDialog();
+
+function loadSubcategories() {
+  const cat = document.getElementById('category').value;
+  const sel = document.getElementById('subcategory');
+  sel.innerHTML = '<option value="">— Selecione —</option>';
+  if (cat && categoriesMap[cat]) {
+    categoriesMap[cat].forEach(sub => {
+      sel.innerHTML += `<option value="${sub}">${sub}</option>`;
+    });
+  }
+}
+
+function saveTransaction() {
+  const date     = document.getElementById('date').value;
+  const desc     = document.getElementById('description').value.trim();
+  const amount   = document.getElementById('amount').value;
+  const currency = document.getElementById('currency').value;
+
+  if (!date || !desc || !amount) {
+    showMsg('⚠️ Preencha os campos obrigatórios: data, descrição e valor.', 'error');
+    return;
+  }
+
+  const btn = document.getElementById('btnSave');
+  btn.disabled = true;
+  btn.textContent = 'Salvando...';
+
+  const data = {
+    date, description: desc, amount, currency,
+    type:        document.getElementById('transType').value,
+    category:    document.getElementById('category').value,
+    subcategory: document.getElementById('subcategory').value,
+    notes:       document.getElementById('notes').value,
+    account:     document.getElementById('account').value
+  };
+
+  google.script.run
+    .withSuccessHandler(res => {
+      btn.disabled = false;
+      btn.textContent = '💾 Salvar';
+      if (res.success) {
+        showMsg('✅ ' + res.message, 'success');
+        // Reset form
+        document.getElementById('description').value = '';
+        document.getElementById('amount').value = '';
+        document.getElementById('notes').value = '';
+        document.getElementById('category').value = '';
+        document.getElementById('subcategory').innerHTML = '<option value="">— Selecione a categoria —</option>';
+        setType('Saída');
+      } else {
+        showMsg('❌ ' + res.message, 'error');
+      }
+    })
+    .withFailureHandler(e => {
+      btn.disabled = false;
+      btn.textContent = '💾 Salvar';
+      showMsg('❌ ' + e.message, 'error');
+    })
+    .addManualTransaction(data);
+}
+
+function showMsg(text, type) {
+  const el = document.getElementById('msg');
+  el.textContent = text;
+  el.className = 'msg ' + type;
+  if (type === 'success') setTimeout(() => el.textContent = '', 4000);
+}
+</script>
+</body>
+</html>

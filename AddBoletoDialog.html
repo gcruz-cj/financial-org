@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Google Sans', Arial, sans-serif; }
+  body { background: #f8f9fa; color: #202124; font-size: 13px; }
+  .header { background: #1B4332; color: white; padding: 12px 16px; font-size: 15px; font-weight: bold; }
+  .content { padding: 14px 16px; }
+  label { display: block; font-weight: 500; margin: 10px 0 3px; color: #5f6368; font-size: 12px; text-transform: uppercase; letter-spacing: .4px; }
+  input[type=text], input[type=number], input[type=date], select, textarea {
+    width: 100%; padding: 8px 10px; border: 1px solid #dadce0;
+    border-radius: 4px; font-size: 13px; background: white;
+  }
+  input:focus, select:focus { outline: none; border-color: #40916C; box-shadow: 0 0 0 2px #D8F3DC; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .btn { padding: 8px 16px; border: none; border-radius: 4px; cursor: pointer; font-size: 13px; font-weight: 500; }
+  .btn-primary { background: #40916C; color: white; min-width: 120px; }
+  .btn-danger { background: #fce8e6; color: #d93025; }
+  .footer { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 16px; border-top: 1px solid #e8eaed; background: white; }
+  .msg { padding: 8px 12px; border-radius: 4px; margin-top: 10px; font-size: 13px; }
+  .msg.success { background: #D8F3DC; color: #1B4332; }
+  .msg.error { background: #fce8e6; color: #d93025; }
+</style>
+</head>
+<body>
+<div class="header">🏠 Adicionar Boleto do Apartamento</div>
+<div class="content">
+  <label>📝 Descrição *</label>
+  <input type="text" id="desc" placeholder="Ex: Boleto mensal jan/2025, Taxa de condomínio...">
+
+  <div class="row2">
+    <div>
+      <label>💰 Valor (R$) *</label>
+      <input type="number" id="valor" min="0" step="0.01" placeholder="0,00">
+    </div>
+    <div>
+      <label>📅 Vencimento *</label>
+      <input type="date" id="venc">
+    </div>
+  </div>
+
+  <div class="row2">
+    <div>
+      <label>📊 Status</label>
+      <select id="status">
+        <option value="Pendente">⏳ Pendente</option>
+        <option value="Pago">✅ Pago</option>
+        <option value="Vencido">❌ Vencido</option>
+      </select>
+    </div>
+  </div>
+
+  <label>📋 Observações</label>
+  <textarea id="obs" rows="2" placeholder="Informações adicionais..."></textarea>
+
+  <div id="msg"></div>
+</div>
+<div class="footer">
+  <button class="btn btn-primary" id="btnSave" onclick="save()">💾 Adicionar Boleto</button>
+  <button class="btn btn-danger" onclick="google.script.host.close()">Fechar</button>
+</div>
+<script>
+// Default vencimento to next month
+const d = new Date(); d.setMonth(d.getMonth() + 1);
+document.getElementById('venc').value = d.toISOString().split('T')[0];
+
+function save() {
+  const desc  = document.getElementById('desc').value.trim();
+  const valor = document.getElementById('valor').value;
+  const venc  = document.getElementById('venc').value;
+  if (!desc || !valor || !venc) {
+    showMsg('⚠️ Preencha descrição, valor e vencimento.', 'error'); return;
+  }
+  const btn = document.getElementById('btnSave');
+  btn.disabled = true; btn.textContent = 'Salvando...';
+  google.script.run
+    .withSuccessHandler(res => {
+      btn.disabled = false; btn.textContent = '💾 Adicionar Boleto';
+      if (res.success) {
+        showMsg('✅ ' + res.message, 'success');
+        document.getElementById('desc').value = '';
+        document.getElementById('valor').value = '';
+        document.getElementById('obs').value = '';
+      } else { showMsg('❌ ' + res.message, 'error'); }
+    })
+    .withFailureHandler(e => { btn.disabled = false; btn.textContent = '💾 Adicionar Boleto'; showMsg('❌ '+e.message,'error'); })
+    .addBoleto({ descricao: desc, valor, vencimento: venc, status: document.getElementById('status').value, obs: document.getElementById('obs').value });
+}
+function showMsg(t,c){ const el=document.getElementById('msg'); el.textContent=t; el.className='msg '+c; if(c==='success') setTimeout(()=>el.textContent='',4000); }
+</script>
+</body>
+</html>
