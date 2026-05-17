@@ -72,25 +72,14 @@ function processImportedCSV(csvText, config) {
     sheet.getRange(insertRow, 8, transactions.length, 1).setNumberFormat('R$ #,##0.00');
     sheet.getRange(insertRow, 9, transactions.length, 1).setNumberFormat('€ #,##0.00');
 
-    updateDashboard();
-
+    // Dashboard is NOT updated here — calling it inside google.script.run from an HtmlService
+    // dialog causes the call to silently fail on larger sheets. Use the menu to update.
     return {
       success: true,
-      message: `✅ ${transactions.length} transações importadas! ${skipped > 0 ? skipped + ' linha(s) ignoradas.' : ''}`
+      message: `✅ ${transactions.length} transação(ões) importada(s)! ${skipped > 0 ? skipped + ' linha(s) ignoradas.' : ''} Clique em 💼 Finanças → Atualizar Dashboard para ver os totais atualizados.`
     };
   } catch (err) {
     return { success: false, message: 'Erro: ' + err.message };
-  }
-}
-
-// Process a CSV file from Drive (if user uploads to Drive first)
-function processCSVFromDrive(fileId, config) {
-  try {
-    const file    = DriveApp.getFileById(fileId);
-    const content = file.getBlob().getDataAsString('UTF-8');
-    return processImportedCSV(content, config);
-  } catch (err) {
-    return { success: false, message: 'Erro ao ler arquivo: ' + err.message };
   }
 }
 
